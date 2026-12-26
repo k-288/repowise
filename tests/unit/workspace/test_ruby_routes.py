@@ -298,6 +298,32 @@ end
         assert "http::DELETE::/profile" not in ids
         assert "http::GET::/profile/status" in ids
 
+    def test_nested_resource_member_and_collection_keep_parent_path(self, tmp_path: Path) -> None:
+        _write(
+            tmp_path,
+            "config/routes.rb",
+            """Rails.application.routes.draw do
+  namespace :api do
+    resources :posts, only: [] do
+      resources :comments, only: :index do
+        member do
+          post :like
+        end
+        collection do
+          get :search
+        end
+      end
+    end
+  end
+end
+""",
+        )
+        assert _provider_ids(tmp_path) == {
+            "http::GET::/api/posts/{param}/comments",
+            "http::POST::/api/posts/{param}/comments/{param}/like",
+            "http::GET::/api/posts/{param}/comments/search",
+        }
+
 
 class TestSinatraRoutes:
     def test_basic_and_modular_sinatra(self, tmp_path: Path) -> None:

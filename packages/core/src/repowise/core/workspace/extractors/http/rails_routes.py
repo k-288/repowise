@@ -333,13 +333,15 @@ def _direct_verb_path(line: str, p: str, stack: list[_Scope]) -> str:
     if p.startswith("/"):
         return f"{prefixes}{p}"
 
+    base = _current_base(stack)
     res = next((s for s in reversed(stack) if s.resource), None)
     if res is None:
-        return f"{_current_base(stack)}/{p}"
+        return f"{base}/{p}"
 
     in_coll = any(s.kind == "collection" for s in stack) or "on: :collection" in line
-    id_part = "" if in_coll or res.singular else "/:id"
-    return f"{prefixes}/{res.resource}{id_part}/{p}"
+    if in_coll and not res.singular:
+        base = base.removesuffix("/:id")
+    return f"{base}/{p}"
 
 
 def _handle_direct_verb(
