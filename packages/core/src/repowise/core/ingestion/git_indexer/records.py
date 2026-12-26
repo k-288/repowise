@@ -276,7 +276,31 @@ class GitIndexSummary:
     commit_limit: int | None = None
 
 
-_RENAME_RE = re.compile(r"\{(.*?) => (.*?)\}")
+def _find_rename_braces(stat_path: str) -> tuple[int, int, str, str] | None:
+    """Locate ``{old => new}`` starting at index 0 or after ``/``, balancing braces."""
+    for start, ch in enumerate(stat_path):
+        if ch != "{" or (start > 0 and stat_path[start - 1] != "/"):
+            continue
+        depth = 0
+        sep_pos = -1
+        for pos in range(start, len(stat_path)):
+            c = stat_path[pos]
+            if c == "{":
+                depth += 1
+            elif c == "}":
+                depth -= 1
+                if depth == 0:
+                    if sep_pos != -1:
+                        return (
+                            start,
+                            pos + 1,
+                            stat_path[start + 1 : sep_pos],
+                            stat_path[sep_pos + 4 : pos],
+                        )
+                    break
+            elif depth == 1 and sep_pos == -1 and stat_path.startswith(" => ", pos):
+                sep_pos = pos
+    return None
 
 
 def _extract_rename_paths(stat_path: str, known_paths: set[str]) -> tuple[str | None, str | None]:
@@ -307,12 +331,13 @@ def _extract_rename_paths(stat_path: str, known_paths: set[str]) -> tuple[str | 
 
 
 def _rename_sides(stat_path: str) -> tuple[str | None, str | None]:
-    m = _RENAME_RE.search(stat_path)
-    if m:
-        prefix = stat_path[: m.start()]
-        suffix = stat_path[m.end() :]
-        old_path = (prefix + m.group(1) + suffix).replace("//", "/")
-        new_path = (prefix + m.group(2) + suffix).replace("//", "/")
+    found = _find_rename_braces(stat_path)
+    if found:
+        start, end, old_part, new_part = found
+        prefix = stat_path[:start]
+        suffix = stat_path[end:]
+        old_path = (prefix + old_part + suffix).replace("//", "/")
+        new_path = (prefix + new_part + suffix).replace("//", "/")
         return old_path, new_path
     # Paths sharing no leading or trailing component get no braces: ``a.py => src/b.py``.
     old_path, sep, new_path = stat_path.partition(" => ")
@@ -552,10 +577,7 @@ def _folded_churn(
 
     if prior.total_commit_count + since_count != commit_count:
         return None
-    if (
-        prior.total_commit_count // _CHURN_REANCHOR_STRIDE
-        != commit_count // _CHURN_REANCHOR_STRIDE
-    ):
+    if prior.total_commit_count // _CHURN_REANCHOR_STRIDE != commit_count // _CHURN_REANCHOR_STRIDE:
         return None
 
     added, deleted = _walk_churn(repo, f"{anchor}..{head_sha}")
