@@ -276,9 +276,7 @@ def _rows(tmp_path: Path, index: RepoIndex | None) -> dict[tuple[str, str], str 
         c for c in _Extractor().extract(tmp_path, "r", repo_index=index) if c.role == "provider"
     ]
     bind_symbol_ids(contracts, index)
-    return {
-        (r.method, r.path): r.handler_symbol_id for r in routes_from_contracts(contracts)
-    }
+    return {(r.method, r.path): r.handler_symbol_id for r in routes_from_contracts(contracts)}
 
 
 def test_a_router_spread_into_an_inline_include_takes_its_prefix(tmp_path: Path) -> None:
@@ -996,3 +994,25 @@ def test_wrapped_plain_function_view_keeps_no_handler(tmp_path: Path) -> None:
     }
     rows = _rows(tmp_path, _repo(tmp_path, files))
     assert rows[("*", "/api/metrics")] is None
+
+
+def test_router_urls_concatenated_onto_urlpatterns_list_are_mounted(tmp_path: Path) -> None:
+    files = {
+        "app/urls.py": (
+            "from django.urls import path\n"
+            "from rest_framework.routers import DefaultRouter\n"
+            "from app import fviews\n"
+            "from app.views import Docs\n"
+            "router = DefaultRouter()\n"
+            'router.register("items", Docs)\n'
+            "urlpatterns = [\n"
+            '    path("health/", fviews.post_only),\n'
+            "] + router.urls\n"
+        ),
+        "app/fviews.py": FVIEWS_PY,
+        "app/views.py": VIEWS_PY,
+    }
+    rows = _rows(tmp_path, _repo(tmp_path, files))
+    assert _verbs(rows, "/health") == {"POST": f"{F}::post_only"}
+    assert "GET" in _verbs(rows, "/items")
+    assert "DELETE" in _verbs(rows, "/items/{param}")

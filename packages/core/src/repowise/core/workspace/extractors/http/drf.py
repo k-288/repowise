@@ -73,6 +73,8 @@ _URLS_ALIAS_RE = re.compile(
 _SPREAD_URLS_RE = re.compile(r"\*\s*(?P<var>[A-Za-z_]\w*)\s*\.\s*urls\b")
 # ``urlpatterns = [`` at module level: the root URL list of the file.
 _URLPATTERNS_LIST_RE = re.compile(r"^urlpatterns[ \t]*(?::[^=\n]*)?\+?=[ \t]*\[", re.MULTILINE)
+# ``] + router.urls`` (or ``] + api_urls``) chained onto a root ``urlpatterns = [...]`` list.
+_CONCAT_TERM_RE = re.compile(r"[ \t]*\+[ \t]*(?P<expr>[A-Za-z_]\w*(?:\s*\.\s*urls)?)\b")
 
 
 class _Registration(NamedTuple):
@@ -130,6 +132,17 @@ def _router_mounts(content: str, routers: set[str]) -> dict[str, list[str]]:
     for m in _SPREAD_URLS_RE.finditer(content):
         if not django_inert(content, m.start()):
             add(m.group("var"), served(m.start()))
+    for _, close in roots:
+        pos = close + 1
+        while m := _CONCAT_TERM_RE.match(content, pos):
+            if not django_inert(content, m.start()):
+                expr = re.sub(r"\s+", "", m.group("expr"))
+                var, _, attr = expr.rpartition(".")
+                if attr == "urls":
+                    add(var, [[]])
+                elif expr in aliases:
+                    add(aliases[expr], [[]])
+            pos = m.end()
     return {var: list(dict.fromkeys(found)) for var, found in mounts.items()}
 
 
