@@ -50,6 +50,8 @@ _COST_TABLE_EXACT: dict[str, tuple[float, float]] = {
     "gemini-4-argon": (0.004, 0.02),  # $4 / $20 per MTok
     # Anthropic Claude 4.x and 5.x families
     "claude-fable-5-2": (0.008, 0.04),  # $8 / $40 per MTok
+    "claude-fable-5-1": (0.01, 0.05),  # $10 / $50 per MTok
+    "claude-fable-5": (0.01, 0.05),  # $10 / $50 per MTok
     "claude-opus-5-6": (0.004, 0.02),  # $4 / $20 per MTok
     "claude-opus-5-5": (0.004, 0.02),  # $4 / $20 per MTok
     "claude-opus-5": (0.005, 0.025),  # $5 / $25 per MTok
@@ -94,6 +96,8 @@ _COST_TABLE_PREFIX: dict[str, tuple[float, float]] = {
     "gpt-5.4-mini": (0.00075, 0.0045),
     "gpt-5.4": (0.0025, 0.015),
     "claude-fable-5-2": (0.008, 0.04),
+    "claude-fable-5-1": (0.01, 0.05),
+    "claude-fable-5": (0.01, 0.05),
     "claude-opus-5-6": (0.004, 0.02),
     "claude-opus": (0.005, 0.025),
     "claude-sonnet-5-6": (0.002, 0.01),
@@ -139,6 +143,8 @@ def lookup_cost(model_name: str) -> tuple[float, float] | None:
     # The agent-CLI prefixes are genuinely free, so they keep their prefixes.
     if "/" in lower and not lower.startswith(ZERO_COST_MODEL_PREFIXES):
         lower = lower.rsplit("/", 1)[-1]
+    if lower.startswith("claude-"):
+        lower = lower.replace(".", "-")
     if lower in _COST_TABLE_EXACT:
         return _COST_TABLE_EXACT[lower]
     best_prefix = ""

@@ -98,3 +98,27 @@ def test_gpt5_variants_resolve_by_tier_qualifier() -> None:
     assert get_model_pricing("gpt-5.5-mini") == {"input": 0.75, "output": 4.50}
     # A plain future gpt-5 variant gets the base GPT-5 tier, not the fallback.
     assert get_model_pricing("gpt-5.5") == {"input": 2.50, "output": 15.0}
+
+
+@pytest.mark.parametrize(
+    ("dotted", "dashed"),
+    [
+        ("anthropic/claude-haiku-5.5", "claude-haiku-5-5"),
+        ("anthropic/claude-opus-5.6", "claude-opus-5-6"),
+        ("anthropic/claude-fable-5.2", "claude-fable-5-2"),
+        ("anthropic/claude-fable-5.1", "claude-fable-5-1"),
+        ("claude-fable-5", "claude-fable-5"),
+    ],
+)
+def test_dotted_claude_ids_match_dashed_pricing_in_both_tables(dotted: str, dashed: str) -> None:
+    assert resolve_model_pricing(dotted) == resolve_model_pricing(dashed)
+    assert lookup_cost(dotted) == lookup_cost(dashed)
+    assert lookup_cost(dotted) is not None
+
+
+def test_fable_5_and_5_1_rates_and_non_claude_dots_preserved() -> None:
+    for model in ("claude-fable-5", "claude-fable-5-1"):
+        assert resolve_model_pricing(model) == {"input": 10.0, "output": 50.0}
+        assert lookup_cost(model) == (0.01, 0.05)
+    assert resolve_model_pricing("gpt-6.1-sol") == {"input": 2.0, "output": 10.0}
+    assert lookup_cost("gpt-6.1-sol") == (0.002, 0.010)
