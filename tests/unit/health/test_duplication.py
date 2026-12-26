@@ -103,7 +103,7 @@ def test_tokenize_file_reads_tsx_with_the_jsx_grammar():
     # A .tsx file is tagged ``typescript``, and the grammar that cannot read
     # JSX recovers from every element into ERROR nodes, so the token stream the
     # clone detector hashes is partly invented. The path settles it.
-    source = b"export const C = () => <div className=\"x\">{label}</div>;\n"
+    source = b'export const C = () => <div className="x">{label}</div>;\n'
     as_tsx = [t.kind for t in tokenize_file("typescript", source, "src/C.tsx")]
     as_ts = [t.kind for t in tokenize_file("typescript", source, "src/C.ts")]
     assert as_tsx == [t.kind for t in tokenize_file("tsx", source, "src/C.tsx")]
@@ -193,10 +193,14 @@ def test_detect_clones_attaches_co_change_count(tmp_path: Path):
     parsed = [_pf("a.py", str(a)), _pf("b.py", str(b))]
     git_meta_map = {
         "a.py": {
-            "co_change_partners_json": json.dumps([{"file_path": "b.py", "co_change_count": 7, "frequency": 7}])
+            "co_change_partners_json": json.dumps(
+                [{"file_path": "b.py", "co_change_count": 7, "frequency": 7}]
+            )
         },
         "b.py": {
-            "co_change_partners_json": json.dumps([{"file_path": "a.py", "co_change_count": 5, "frequency": 5}])
+            "co_change_partners_json": json.dumps(
+                [{"file_path": "a.py", "co_change_count": 5, "frequency": 5}]
+            )
         },
     }
     report = detect_clones(parsed, git_meta_map, window_tokens=20, min_lines=4)
@@ -228,7 +232,9 @@ HANDLERS: list[Handler] = [_{cls}Handler()]
 def _handler_pair(tmp_path: Path, path_a: str, path_b: str, extra: str = "") -> list:
     parsed = []
     for path, name in ((path_a, "alpha"), (path_b, "beta")):
-        src = _HANDLER.format(cls=name.title(), name=name).replace("return True", extra or "return True")
+        src = _HANDLER.format(cls=name.title(), name=name).replace(
+            "return True", extra or "return True"
+        )
         target = tmp_path / path
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(src)
@@ -520,7 +526,12 @@ def test_tokenize_file_drops_the_java_package_declaration():
     ("language", "path", "source", "first_line"),
     [
         # Ruby loads, but not a method that happens to be named require.
-        ("ruby", "a.rb", b"require 'json'\nrequire_relative 'a/b'\nautoload :X, 'x'\nfoo.require 'x'\n", 4),
+        (
+            "ruby",
+            "a.rb",
+            b"require 'json'\nrequire_relative 'a/b'\nautoload :X, 'x'\nfoo.require 'x'\n",
+            4,
+        ),
         ("shell", "a.sh", b"source ./lib.sh\n. ./env.sh\necho hi\n", 3),
         ("kotlin", "A.kt", b"package a.b.c\n\nimport x.y\nfun f() = 1\n", 4),
         ("csharp", "A.cs", b"namespace A.B;\nusing X;\nclass C {}\n", 3),
@@ -591,14 +602,18 @@ def test_detect_clones_ignores_identical_import_blocks(tmp_path: Path):
     imports = "".join(f"from pkg.mod{i} import name{i}, other{i}\n" for i in range(12))
     a = _write(tmp_path, "a.py", imports + "def f():\n    return 1\n")
     b = _write(tmp_path, "b.py", imports + "def g(x):\n    return x * 2\n")
-    report = detect_clones([_pf("a.py", str(a)), _pf("b.py", str(b))], window_tokens=20, min_lines=4)
+    report = detect_clones(
+        [_pf("a.py", str(a)), _pf("b.py", str(b))], window_tokens=20, min_lines=4
+    )
     assert report.pairs == []
 
 
 def test_a_java_clone_starts_at_the_shared_code_not_the_package_line(tmp_path: Path):
-    header = "/* License header */\npackage com.acme.core.util;\n\n" + "".join(
-        f"import com.acme.core.mod{i}.Thing{i};\n" for i in range(12)
-    ) + "\n"
+    header = (
+        "/* License header */\npackage com.acme.core.util;\n\n"
+        + "".join(f"import com.acme.core.mod{i}.Thing{i};\n" for i in range(12))
+        + "\n"
+    )
     method = (
         "    int total(int a, int b) {\n        int sum = a + b;\n        if (sum > 10) {\n"
         "            return sum * 2;\n        }\n        for (int i = 0; i < b; i++) {\n"
@@ -621,7 +636,9 @@ def test_detect_clones_ignores_matching_data_literals(tmp_path: Path):
     table = "TABLE = [\n" + "".join(f"    ({i}, '{i}', {i}.5),\n" for i in range(20)) + "]\n"
     a = _write(tmp_path, "a.py", table)
     b = _write(tmp_path, "b.py", table.replace("TABLE", "OTHER"))
-    report = detect_clones([_pf("a.py", str(a)), _pf("b.py", str(b))], window_tokens=20, min_lines=4)
+    report = detect_clones(
+        [_pf("a.py", str(a)), _pf("b.py", str(b))], window_tokens=20, min_lines=4
+    )
     assert report.pairs == []
 
 
@@ -666,3 +683,55 @@ def test_detect_clones_still_pairs_same_language_duplicates(tmp_path: Path):
     parsed = [_pf("a.py", str(a)), _pf("b.py", str(b))]
     report = detect_clones(parsed, {}, window_tokens=DEFAULT_WINDOW_TOKENS, min_lines=3)
     assert any({p.file_a, p.file_b} == {"a.py", "b.py"} for p in report.pairs)
+
+
+@pytest.mark.parametrize(
+    ("language", "ext", "copied_a", "copied_b", "renamed"),
+    [
+        (
+            "php",
+            "php",
+            "<?php\nfunction bill_total($items, $rate) {\n"
+            "  $sum = 0;\n  foreach ($items as $item) {\n    $sum += $item->price * $rate;\n  }\n  return $sum;\n}\n",
+            "<?php\nfunction bill_copy($items, $rate) {\n"
+            "  $sum = 0;\n  foreach ($items as $item) {\n    $sum += $item->price * $rate;\n  }\n  return $sum;\n}\n",
+            "<?php\nfunction other_calc($rows, $tax) {\n"
+            "  $acc = 0;\n  foreach ($rows as $row) {\n    $acc += $row->cost * $tax;\n  }\n  return $acc;\n}\n",
+        ),
+        (
+            "shell",
+            "sh",
+            'sync_tree() {\n  local src=$1\n  local dst=$2\n  if [ -d "$src" ]; then\n'
+            '    mkdir -p "$dst"\n    cp -r "$src" "$dst"\n  fi\n}\n',
+            'sync_copy() {\n  local src=$1\n  local dst=$2\n  if [ -d "$src" ]; then\n'
+            '    mkdir -p "$dst"\n    cp -r "$src" "$dst"\n  fi\n}\n',
+            'move_logs() {\n  local from_dir=$1\n  local to_dir=$2\n  if [ -d "$from_dir" ]; then\n'
+            '    install -d "$to_dir"\n    mv "$from_dir" "$to_dir"\n  fi\n}\n',
+        ),
+        (
+            "swift",
+            "swift",
+            "func billTotal(items: [Item], rate: Double) -> Double {\n"
+            "  var sum = 0.0\n  for item in items {\n    sum += item.price * rate\n  }\n  return sum\n}\n",
+            "func billCopy(items: [Item], rate: Double) -> Double {\n"
+            "  var sum = 0.0\n  for item in items {\n    sum += item.price * rate\n  }\n  return sum\n}\n",
+            "func otherCalc(rows: [Row], tax: Double) -> Double {\n"
+            "  var acc = 0.0\n  for row in rows {\n    acc += row.cost * tax\n  }\n  return acc\n}\n",
+        ),
+    ],
+)
+def test_php_shell_swift_clones_pair_copies_and_reject_renamed_lookalikes(
+    tmp_path: Path, language: str, ext: str, copied_a: str, copied_b: str, renamed: str
+) -> None:
+    a = _write(tmp_path, f"a.{ext}", copied_a)
+    b = _write(tmp_path, f"b.{ext}", copied_b)
+    c = _write(tmp_path, f"c.{ext}", renamed)
+    parsed = [
+        _pf(a.name, str(a), language),
+        _pf(b.name, str(b), language),
+        _pf(c.name, str(c), language),
+    ]
+    report = detect_clones(parsed, window_tokens=20, min_lines=4)
+    pairs = {(p.file_a, p.file_b) for p in report.pairs if not p.is_intra_file}
+    assert (a.name, b.name) in pairs
+    assert c.name not in {f for pair in pairs for f in pair}

@@ -62,8 +62,16 @@ _IDENTIFIER_KINDS = frozenset(
         # COBOL: a data or procedure name, and a data entry's name.
         "WORD",
         "entry_name",
+        # PHP, Swift, and Shell identifier kinds.
+        "name",
+        "simple_identifier",
+        "variable_name",
     }
 )
+
+# Shell ``word`` nodes are only names when naming a function or command;
+# flags and arguments stay literal tokens.
+_SHELL_NAME_PARENTS = frozenset({"function_definition", "command_name"})
 
 _LITERAL_KINDS = frozenset(
     {
@@ -233,7 +241,11 @@ def token_rows(
                 start_byte = node.start_byte
                 end_byte = node.end_byte
                 name = ""
-                if ntype in _IDENTIFIER_KINDS:
+                if ntype in _IDENTIFIER_KINDS or (
+                    ntype == "word"
+                    and (parent := node.parent) is not None
+                    and parent.type in _SHELL_NAME_PARENTS
+                ):
                     kind = "ID"
                     name = intern(source[start_byte:end_byte].decode("utf-8", errors="replace"))
                 elif ntype in _LITERAL_KINDS:
