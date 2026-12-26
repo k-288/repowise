@@ -111,12 +111,12 @@ class TestLanguageDetection:
         # it: an @interface / @implementation / @protocol opening a line
         # outside a comment is not valid C or C++.
         f = tmp_path / "Widget.h"
-        f.write_text('#import <Foundation/Foundation.h>\n@interface Widget\n@end\n')
+        f.write_text("#import <Foundation/Foundation.h>\n@interface Widget\n@end\n")
         assert _detect_language(f) == "objectivec"
 
     def test_a_protocol_declaration_is_enough(self, tmp_path: Path) -> None:
         f = tmp_path / "Feeder.h"
-        f.write_text('@protocol Feeder <NSObject>\n- (void)feed;\n@end\n')
+        f.write_text("@protocol Feeder <NSObject>\n- (void)feed;\n@end\n")
         assert _detect_language(f) == "objectivec"
 
     def test_a_doxygen_comment_does_not_route_a_cpp_header(self, tmp_path: Path) -> None:
@@ -125,14 +125,14 @@ class TestLanguageDetection:
         # Objective-C grammar.
         f = tmp_path / "widget.h"
         f.write_text(
-            '/**\n * @interface Widget\n * @class Widget\n */\n'
+            "/**\n * @interface Widget\n * @class Widget\n */\n"
             '// #import "legacy.h"\nclass Widget { int add(int a); };\n'
         )
         assert _detect_language(f) == "cpp"
 
     def test_a_plain_c_header_stays_cpp(self, tmp_path: Path) -> None:
         f = tmp_path / "calc.h"
-        f.write_text('#include <stdio.h>\nint add(int a, int b);\n')
+        f.write_text("#include <stdio.h>\nint add(int a, int b);\n")
         assert _detect_language(f) == "cpp"
 
     def test_a_dot_m_needs_no_sniff(self, tmp_path: Path) -> None:
@@ -544,7 +544,9 @@ class TestFileTraverser:
     def test_reincluded_dir_in_exclude_patterns_is_indexed(self, tmp_path: Path) -> None:
         (tmp_path / "package.json").write_text('{"name":"tool","type":"module"}', encoding="utf-8")
         (tmp_path / "src" / "build").mkdir(parents=True)
-        (tmp_path / "src" / "build" / "index.js").write_text("export const x = 1;\n", encoding="utf-8")
+        (tmp_path / "src" / "build" / "index.js").write_text(
+            "export const x = 1;\n", encoding="utf-8"
+        )
 
         paths = {
             f.path
@@ -554,7 +556,9 @@ class TestFileTraverser:
 
     def test_reincluded_dir_in_nested_repowise_ignore_is_indexed(self, tmp_path: Path) -> None:
         (tmp_path / "src" / "build").mkdir(parents=True)
-        (tmp_path / "src" / "build" / "index.js").write_text("export const x = 1;\n", encoding="utf-8")
+        (tmp_path / "src" / "build" / "index.js").write_text(
+            "export const x = 1;\n", encoding="utf-8"
+        )
         (tmp_path / "src" / ".repowiseIgnore").write_text("!build/\n", encoding="utf-8")
 
         paths = {f.path for f in FileTraverser(tmp_path).traverse()}
@@ -563,7 +567,9 @@ class TestFileTraverser:
     def test_reincluded_dir_does_not_reopen_nested_blocked_dirs(self, tmp_path: Path) -> None:
         (tmp_path / ".repowiseIgnore").write_text("!src/build/\n", encoding="utf-8")
         (tmp_path / "src" / "build" / "node_modules").mkdir(parents=True)
-        (tmp_path / "src" / "build" / "index.js").write_text("export const x = 1;\n", encoding="utf-8")
+        (tmp_path / "src" / "build" / "index.js").write_text(
+            "export const x = 1;\n", encoding="utf-8"
+        )
         (tmp_path / "src" / "build" / "node_modules" / "x.js").write_text(
             "export const y = 2;\n", encoding="utf-8"
         )
@@ -588,7 +594,9 @@ class TestFileTraverser:
 
     def test_cached_negations_refresh_on_file_creation_or_edit(self, tmp_path: Path) -> None:
         (tmp_path / "src" / "build").mkdir(parents=True)
-        (tmp_path / "src" / "build" / "index.js").write_text("export const x = 1;\n", encoding="utf-8")
+        (tmp_path / "src" / "build" / "index.js").write_text(
+            "export const x = 1;\n", encoding="utf-8"
+        )
 
         # 1st traversal: no ignore file, build directory is skipped as output
         paths1 = {f.path for f in FileTraverser(tmp_path).traverse()}
@@ -603,7 +611,9 @@ class TestFileTraverser:
 
     def test_custom_ignore_filename_negations(self, tmp_path: Path) -> None:
         (tmp_path / "src" / "build").mkdir(parents=True)
-        (tmp_path / "src" / "build" / "index.js").write_text("export const x = 1;\n", encoding="utf-8")
+        (tmp_path / "src" / "build" / "index.js").write_text(
+            "export const x = 1;\n", encoding="utf-8"
+        )
         (tmp_path / ".customIgnore").write_text("!src/build/\n", encoding="utf-8")
 
         paths = {
@@ -774,7 +784,9 @@ class TestFileTraverser:
     def test_source_between_pool_limit_and_hard_ceiling_is_included(self, tmp_path: Path) -> None:
         # Files between 2 MB and 8 MB are parsed serially rather than dropped (#5280).
         swift_file = tmp_path / "LargeView.swift"
-        swift_file.write_bytes(b"struct LargeView {\n" + (b"    let field = 1\n" * 180_000) + b"}\n")  # ~3.2 MB
+        swift_file.write_bytes(
+            b"struct LargeView {\n" + (b"    let field = 1\n" * 180_000) + b"}\n"
+        )  # ~3.2 MB
         assert swift_file.stat().st_size > 2 * 1024 * 1024
         assert swift_file.stat().st_size < 8 * 1024 * 1024
         traverser = FileTraverser(tmp_path)
@@ -803,6 +815,7 @@ class TestFileTraverser:
 
         # Ingestion parse_guarded parses the over-pool file serially
         from repowise.core.pipeline.phases.ingestion import parse_guarded
+
         fi = infos["AppScreen.swift"]
         to_parse = [(0, (fi, serial.read_bytes()), "hash123")]
         results = parse_guarded(to_parse)
@@ -898,7 +911,7 @@ class TestFileTraverser:
         (tmp_path / "phpunit.xml.dist").write_text(
             '<phpunit><testsuites><testsuite name="Suite">'
             '<directory suffix="Test.php">./tests</directory>'
-            '</testsuite></testsuites></phpunit>'
+            "</testsuite></testsuites></phpunit>"
         )
         for rel in (
             "src/Testing/Attributes/UnitTest.php",
@@ -910,8 +923,8 @@ class TestFileTraverser:
         # A nested config governs its own directory.
         (tmp_path / "tools" / "phpunit.xml").write_text(
             '<phpunit><testsuites><testsuite name="Tools">'
-            '<directory>tests</directory>'
-            '</testsuite></testsuites></phpunit>'
+            "<directory>tests</directory>"
+            "</testsuite></testsuites></phpunit>"
         )
         files = {f.path: f.is_test for f in FileTraverser(tmp_path).traverse()}
         assert files["src/Testing/Attributes/UnitTest.php"] is False
@@ -925,7 +938,7 @@ class TestFileTraverser:
         (tmp_path / "phpunit.xml.dist").write_text(
             '<phpunit><testsuites><testsuite name="Suite">'
             '<directory suffix="Test.php">./tests</directory>'
-            '</testsuite></testsuites></phpunit>'
+            "</testsuite></testsuites></phpunit>"
         )
         for rel in (
             "src/Testing/Attributes/UnitTest.php",
@@ -940,7 +953,9 @@ class TestFileTraverser:
         assert files["tests/RouterTest.php"] is True
 
     def test_csharp_test_project_classifies_files_as_tests(self, tmp_path: Path) -> None:
-        (tmp_path / "acceptance" / "Acme.Acceptance.csproj").parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / "acceptance" / "Acme.Acceptance.csproj").parent.mkdir(
+            parents=True, exist_ok=True
+        )
         (tmp_path / "acceptance" / "Acme.Acceptance.csproj").write_text(
             '<Project Sdk="Microsoft.NET.Sdk">\n'
             "  <PropertyGroup><IsTestProject>true</IsTestProject></PropertyGroup>\n"
@@ -950,8 +965,12 @@ class TestFileTraverser:
             "  </ItemGroup>\n"
             "</Project>\n"
         )
-        (tmp_path / "acceptance" / "Authentication" / "AuthSteps.cs").parent.mkdir(parents=True, exist_ok=True)
-        (tmp_path / "acceptance" / "Authentication" / "AuthSteps.cs").write_text("public class AuthSteps {}\n")
+        (tmp_path / "acceptance" / "Authentication" / "AuthSteps.cs").parent.mkdir(
+            parents=True, exist_ok=True
+        )
+        (tmp_path / "acceptance" / "Authentication" / "AuthSteps.cs").write_text(
+            "public class AuthSteps {}\n"
+        )
         (tmp_path / "acceptance" / "Authentication" / "AuthenticationTests.cs").write_text(
             "public class AuthenticationTests {}\n"
         )
@@ -1942,6 +1961,18 @@ class TestEntryPointFlag:
         assert "tool.py" in flagged
         assert "pkg/tool.py" not in flagged
 
+    def test_pyproject_with_utf8_bom_still_flags_console_script_targets(
+        self, tmp_path: Path
+    ) -> None:
+        (tmp_path / "pyproject.toml").write_text(
+            '[project]\nname = "shop"\n[project.scripts]\nshop = "shop.launch:run"\n',
+            encoding="utf-8-sig",
+        )
+        p = tmp_path / "shop" / "launch.py"
+        p.parent.mkdir(parents=True)
+        p.write_text("def run(): pass")
+        assert "shop/launch.py" in self._flagged(tmp_path)
+
 
 # ---------------------------------------------------------------------------
 # Test-file classification
@@ -2397,7 +2428,11 @@ class TestApiContractFlag:
             ("proto/service.proto", _PROTO, True),
             ("schema/schema.graphql", "type Query { a: Int }\n", True),
             # Named after the format, but a generator config rather than a spec.
-            ("proto/openapi_merge.buf.gen.yaml", "plugins:\n  - local: protoc-gen-openapiv2\n", False),
+            (
+                "proto/openapi_merge.buf.gen.yaml",
+                "plugins:\n  - local: protoc-gen-openapiv2\n",
+                False,
+            ),
             ("swagger-config.yaml", "url: /openapi.json\n", False),
             # Code named after a spec reads or builds one; it is not the spec.
             ("lib/openapi.ts", "export {}\n", False),
@@ -2419,13 +2454,7 @@ class TestApiContractFlag:
         assert by_path[path].is_api_contract is expected
 
 
-_CAPNP_SCHEMA = (
-    "@0xdbb9ad1f14bf0b36;\n\n"
-    "struct Person {\n"
-    "  name @0 :Text;\n"
-    "  email @1 :Text;\n"
-    "}\n"
-)
+_CAPNP_SCHEMA = "@0xdbb9ad1f14bf0b36;\n\nstruct Person {\n  name @0 :Text;\n  email @1 :Text;\n}\n"
 
 
 class TestCapnpSchema:
@@ -2474,7 +2503,7 @@ class TestDTraceScripts:
             _DTRACE_PROVIDER,
             "#pragma D option quiet\n",
             "/* trace opens */\nsyscall::open:entry\n{\n    trace(copyinstr(arg0));\n}\n",
-            "syscall::open:entry /execname == \"app\"/ { @n[probefunc] = count(); }\n",
+            'syscall::open:entry /execname == "app"/ { @n[probefunc] = count(); }\n',
             "pid$target:a.out:main:entry\n{\n    trace(arg0);\n}\n",
             "pid123:libc.so.1:malloc:entry { @n = count(); }\n",
         ],
@@ -2486,7 +2515,9 @@ class TestDTraceScripts:
 
     def test_a_crlf_probe_line_is_dtrace(self, tmp_path: Path) -> None:
         f = tmp_path / "probe.d"
-        f.write_bytes(b"/* trace opens */\r\nsyscall::open:entry\r\n{\r\n    trace(copyinstr(arg0));\r\n}\r\n")
+        f.write_bytes(
+            b"/* trace opens */\r\nsyscall::open:entry\r\n{\r\n    trace(copyinstr(arg0));\r\n}\r\n"
+        )
         assert _detect_language(f) == "unknown"
 
     @pytest.mark.parametrize(

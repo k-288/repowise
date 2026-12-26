@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import configparser
 import re
-import tomllib
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -22,6 +21,7 @@ from typing import Any
 
 import yaml
 
+from ...config_text import load_toml
 from ...ingestion.special_handlers import iter_make_targets
 
 _MAX_FILE_BYTES = 200_000
@@ -207,8 +207,9 @@ def _tox(root: Path) -> list[StatedCommand]:
 
 def _pyproject(root: Path) -> list[StatedCommand]:
     name, text = _root_file(root, "pyproject.toml")
+    text = text.removeprefix("\ufeff")
     try:
-        tool = tomllib.loads(text).get("tool", {}) if "[tool." in text else {}
+        tool = load_toml(text, root / name).get("tool", {}) if "[tool." in text else {}
     except (ValueError, RecursionError):  # bad TOML, a number or a nesting past the limits
         return []
     tables = [

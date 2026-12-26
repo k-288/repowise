@@ -39,7 +39,9 @@ def test_a_makefile_gives_its_task_targets_with_their_lines(tmp_path: Path) -> N
 
 
 def test_a_just_recipe_that_needs_an_argument_is_not_a_command(tmp_path: Path) -> None:
-    justfile = "test *options:\n  pytest\nlint path:\n  ruff\nserve port='8000':\n  run\nx := 'test'\n"
+    justfile = (
+        "test *options:\n  pytest\nlint path:\n  ruff\nserve port='8000':\n  run\nx := 'test'\n"
+    )
     assert _commands(tmp_path, {"justfile": justfile}) == ["just serve", "just test"]
 
 
@@ -65,6 +67,12 @@ def test_a_task_is_cited_at_its_own_declaration(tmp_path: Path) -> None:
         ("poe test", "pyproject.toml:3"),
         ("poe lint", "pyproject.toml:5"),
     ]
+
+
+def test_pyproject_with_utf8_bom_still_gives_its_named_tasks(tmp_path: Path) -> None:
+    text = '[tool.poe.tasks]\nlint = "ruff check ."\n'
+    (tmp_path / "pyproject.toml").write_text(text, encoding="utf-8-sig")
+    assert [c.command for c in stated_commands(tmp_path)] == ["poe lint"]
 
 
 def test_a_makefile_variable_that_holds_rules_declares_none(tmp_path: Path) -> None:
@@ -125,7 +133,10 @@ def test_ci_gives_the_lines_a_contributor_can_type(tmp_path: Path) -> None:
     "text",
     [
         _workflow("      - run: npm test\n", on="[release]"),
-        _workflow("      - run: npm test\n", job="    defaults:\n      run:\n        working-directory: w\n"),
+        _workflow(
+            "      - run: npm test\n",
+            job="    defaults:\n      run:\n        working-directory: w\n",
+        ),
         "on: [pull_request\n  nope",
         "- just\n- a list\n",
         "on: pull_request\njobs:\n  a: none\n  b:\n    steps: none\n",

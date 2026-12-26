@@ -36,6 +36,7 @@ import structlog
 from pathspec.patterns.gitwildmatch import GitWildMatchPattern, GitWildMatchPatternError
 
 from ..code_origin import CONTENT_TEST_SUFFIXES, declares_test, is_generated_header
+from ..config_text import load_toml
 from ..dotnet_test_projects import DotnetTestProjects, read_dotnet_test_projects
 from ..entry_candidacy import (
     APPLICATION_MAIN_LANGUAGES,
@@ -591,7 +592,9 @@ class FileTraverser:
         self._ignored_tracked_dirs: set[str] = set()
         # Per path component, so a deep tree judges each directory once.
         self._gitignore_level_cache: dict[tuple[str, bool], str | None] = {}
-        self._gitignore_chain_cache: dict[tuple[str, ...], tuple[tuple[int, pathspec.PathSpec], ...]] = {}
+        self._gitignore_chain_cache: dict[
+            tuple[str, ...], tuple[tuple[int, pathspec.PathSpec], ...]
+        ] = {}
         # Parsed even when submodules are included: the set exempts them from
         # the nested-repo skip, since an initialized submodule has a `.git` file.
         submodules = _parse_gitmodules(self.repo_root)
@@ -898,11 +901,7 @@ class FileTraverser:
         rel = str(path) if is_root else path.relative_to(self.repo_root).as_posix()
         # Git's listing does not look inside submodules or nested repositories.
         git_can_tell = not (is_root or self._include_submodules or self._include_nested_repos)
-        if (
-            git_can_tell
-            and self._tracked_paths().files
-            and not self._is_tracked(rel, is_dir=True)
-        ):
+        if git_can_tell and self._tracked_paths().files and not self._is_tracked(rel, is_dir=True):
             log.warning("Skipping unlistable untracked folder", path=rel, error=exc.strerror)
             if rel not in self.stats.unlistable_dirs:
                 self.stats.unlistable_dirs.append(rel)
@@ -1775,7 +1774,11 @@ def _tcltest_language(abs_path: Path, source: bytes | None = None) -> LanguageTa
     if abs_path.suffix.lower() != ".test":
         return None
     head = _head(abs_path, source, 8192)
-    return "tcl" if head is not None and (b"::tcltest::" in head or _TCLTEST_REQUIRE.search(head)) else None
+    return (
+        "tcl"
+        if head is not None and (b"::tcltest::" in head or _TCLTEST_REQUIRE.search(head))
+        else None
+    )
 
 
 def _content_language(
@@ -2207,13 +2210,11 @@ def _read_python_config(config_file: Path) -> tuple[dict | None, dict | None, bo
     The first two are None if absent or unreadable; *parsed* is False when the
     file could not be read or parsed, so what it collects is unknown.
     """
-    import tomllib
-
     try:
         text = config_file.read_text(encoding="utf-8")
         if config_file.name != "pyproject.toml":
             return None, parse_pytest_options(config_file.name, text), True
-        data = tomllib.loads(text)
+        data = load_toml(text, config_file)
     except Exception:
         return None, None, False
     project = data.get("project")
