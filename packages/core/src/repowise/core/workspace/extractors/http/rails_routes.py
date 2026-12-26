@@ -282,6 +282,9 @@ def _handle_resources(
     first_arg = rest.split(",")[0]
     names = re.findall(r":(\w+)|[\"']([^\"']+)[\"']", first_arg)
     res_names = [g[0] or g[1] for g in names]
+    path_m = re.search(r"path:\s*(?::(\w+)|\"([^\"]+)\"|'([^']+)')", rest)
+    if path_m and len(res_names) == 1:
+        res_names = [next(g for g in path_m.groups() if g is not None).strip("/")]
     filter_opts = _parse_options(rest)
     is_singular = kind == "resource"
     actions = _SINGULAR_ACTIONS if is_singular else _PLURAL_ACTIONS

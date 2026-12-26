@@ -298,6 +298,28 @@ end
         assert "http::DELETE::/profile" not in ids
         assert "http::GET::/profile/status" in ids
 
+    def test_resources_path_option_overrides_segment_and_nested_base(self, tmp_path: Path) -> None:
+        _write(
+            tmp_path,
+            "config/routes.rb",
+            """Rails.application.routes.draw do
+  resources :photos, path: 'images', only: [:index, :show]
+  resource :profile, path: "me", only: :show
+  namespace :api do
+    resources :posts, path: :articles, only: [] do
+      resources :comments, only: :index
+    end
+  end
+end
+""",
+        )
+        assert _provider_ids(tmp_path) == {
+            "http::GET::/images",
+            "http::GET::/images/{param}",
+            "http::GET::/me",
+            "http::GET::/api/articles/{param}/comments",
+        }
+
 
 class TestSinatraRoutes:
     def test_basic_and_modular_sinatra(self, tmp_path: Path) -> None:
