@@ -175,10 +175,10 @@ def _match_scope(line: str) -> _Scope | None:
         prefix = f"/{sc.strip('/')}" if sc else ""
         return _Scope(kind="scope", prefix=prefix)
 
-    if re.search(r"\bmember\b", line):
+    if re.match(r"member\b", line):
         return _Scope(kind="member")
 
-    if re.search(r"\bcollection\b", line):
+    if re.match(r"collection\b", line):
         return _Scope(kind="collection")
 
     return None
