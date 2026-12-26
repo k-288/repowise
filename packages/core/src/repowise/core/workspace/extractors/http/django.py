@@ -32,6 +32,7 @@ from ..calls import outside_comments
 from ..langs import PYTHON
 from .dialect import build_provider_contract
 from .django_views import DjangoViews, RouteVerb
+from .flask_views import imports_of, parse
 from .mounts import compose_prefix
 
 if TYPE_CHECKING:
@@ -74,14 +75,26 @@ class DjangoDialect:
         """
         lists = django_url_lists(ctx.content)
         out: dict[str, str] = {}
+        imports: dict[str, str | None] | None = None
         for site in django_include_sites(ctx.content):
             if django_inert(ctx.content, site.offset):
                 continue
+            module = site.module
+            if not site.quoted:
+                if imports is None:
+                    tree = parse(ctx.content)
+                    imports = imports_of(tree, ctx.rel_path) if tree is not None else {}
+                head, sep, tail = module.partition(".")
+                if head in imports:
+                    target = imports[head]
+                    if target is None:
+                        continue
+                    module = f"{target}.{tail}" if sep else target
             nesting = django_nesting(lists, site.offset)
             if nesting is None or site.prefix is None:
-                out[_MOUNT_PREFIX + site.module] = DJANGO_UNSERVED
+                out[_MOUNT_PREFIX + module] = DJANGO_UNSERVED
             else:
-                out[_MOUNT_PREFIX + site.module] = join_prefixes(*nesting, site.prefix)
+                out[_MOUNT_PREFIX + module] = join_prefixes(*nesting, site.prefix)
         return out
 
     def extract(self, ctx: ScanContext) -> list[Contract]:

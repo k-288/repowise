@@ -276,9 +276,7 @@ def _rows(tmp_path: Path, index: RepoIndex | None) -> dict[tuple[str, str], str 
         c for c in _Extractor().extract(tmp_path, "r", repo_index=index) if c.role == "provider"
     ]
     bind_symbol_ids(contracts, index)
-    return {
-        (r.method, r.path): r.handler_symbol_id for r in routes_from_contracts(contracts)
-    }
+    return {(r.method, r.path): r.handler_symbol_id for r in routes_from_contracts(contracts)}
 
 
 def test_a_router_spread_into_an_inline_include_takes_its_prefix(tmp_path: Path) -> None:
@@ -996,3 +994,46 @@ def test_wrapped_plain_function_view_keeps_no_handler(tmp_path: Path) -> None:
     }
     rows = _rows(tmp_path, _repo(tmp_path, files))
     assert rows[("*", "/api/metrics")] is None
+
+
+@pytest.mark.parametrize(
+    ("import_stmt", "include_arg"),
+    [
+        ("from shop import urls", "urls"),
+        ("from shop import urls as shop_urls", "shop_urls"),
+        ("import shop.urls as shop_urls", "shop_urls"),
+        ("import shop.urls", "shop.urls"),
+    ],
+)
+def test_include_of_imported_urlconf_mounts_only_that_module(
+    tmp_path: Path, import_stmt: str, include_arg: str
+) -> None:
+    files = {
+        "proj/urls.py": (
+            f"from django.urls import include, path\n{import_stmt}\n"
+            "from proj import views\n"
+            "urlpatterns = [\n"
+            '    path("health/", views.health),\n'
+            f'    path("api/", include({include_arg})),\n'
+            "]\n"
+        ),
+        "proj/views.py": "def health(request): pass\n",
+        "shop/urls.py": (
+            "from django.urls import path\n"
+            "from shop import views\n"
+            'urlpatterns = [path("items/", views.items)]\n'
+        ),
+        "shop/views.py": "def items(request): pass\n",
+        "blog/urls.py": (
+            "from django.urls import path\n"
+            "from blog import views\n"
+            'urlpatterns = [path("posts/", views.posts)]\n'
+        ),
+        "blog/views.py": "def posts(request): pass\n",
+    }
+    rows = _rows(tmp_path, _repo(tmp_path, files))
+    assert set(rows) == {
+        ("*", "/health"),
+        ("*", "/api/items"),
+        ("*", "/posts"),
+    }

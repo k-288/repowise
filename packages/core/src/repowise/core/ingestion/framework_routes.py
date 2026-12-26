@@ -83,6 +83,7 @@ def _groups(pattern: re.Pattern[str], content: str) -> Iterator[GroupMatch]:
 # ASP.NET
 # ---------------------------------------------------------------------------
 
+
 def _cs_str(name: str) -> str:
     """A C# string-literal argument, capturing its body as *name*.
 
@@ -197,9 +198,7 @@ def js_router_bindings(content: str) -> dict[str, str]:
     return out
 
 
-def _is_express_setting_read(
-    content: str, paren_offset: int, arg_end: int, path: str
-) -> bool:
+def _is_express_setting_read(content: str, paren_offset: int, arg_end: int, path: str) -> bool:
     """True when ``.get('...')`` takes one non-path string argument (an Express setting lookup)."""
     if path.startswith(("/", "*", ":")) and not any(ch.isspace() for ch in path):
         return False
@@ -230,8 +229,10 @@ def express_routes(content: str) -> Iterator[RouteMatch]:
         verb = m.group("verb").upper()
         path = m.group("path")
         paren_offset = m.start("paren")
-        if verb == "GET" and path is not None and _is_express_setting_read(
-            content, paren_offset, m.end(), path
+        if (
+            verb == "GET"
+            and path is not None
+            and _is_express_setting_read(content, paren_offset, m.end(), path)
         ):
             continue
         yield RouteMatch(
@@ -822,9 +823,7 @@ def _resource_routes(
     spans = [args[a:b] for a, b in _php_args(args)]
     declared: list[tuple[str | None, str | None]]  # (resource name, controller)
     if call.name in ("resources", "apiresources"):
-        declared = [
-            (k, _class_ref(v)) for k, v in (_entries(spans[0]) if spans else {}).items()
-        ]
+        declared = [(k, _class_ref(v)) for k, v in (_entries(spans[0]) if spans else {}).items()]
         options: dict[str, str] = {}
     else:
         declared = [
@@ -886,7 +885,9 @@ def _verb_routes(
     args = content[call.paren + 1 : call.close]
     spans = _php_args(args, max_split=2 if call.name == "match" else 1)
     if call.name == "match":
-        verbs = [w.upper() for w in _LARAVEL_WORD_RE.findall(args[slice(*spans[0])])] if spans else []
+        verbs = (
+            [w.upper() for w in _LARAVEL_WORD_RE.findall(args[slice(*spans[0])])] if spans else []
+        )
         spans = spans[1:]
     else:
         verbs = [call.name.upper()]
@@ -1181,6 +1182,7 @@ class DjangoInclude(NamedTuple):
     #: or a pattern not ending in ``/``.
     prefix: str | None
     module: str
+    quoted: bool = False
 
 
 def django_include_sites(content: str) -> Iterator[DjangoInclude]:
@@ -1192,7 +1194,13 @@ def django_include_sites(content: str) -> Iterator[DjangoInclude]:
         module = (arg.group("mod") or arg.group("expr")) if arg else None
         if module:
             raw, verb = m.group("path"), m.group("verb")
-            yield DjangoInclude(m.start(), _django_path(raw, verb), django_mount(raw, verb), module)
+            yield DjangoInclude(
+                m.start(),
+                _django_path(raw, verb),
+                django_mount(raw, verb),
+                module,
+                quoted=arg.group("mod") is not None,
+            )
 
 
 #: What a ``re_path`` prefix may hold besides literal text and ``{name}``
@@ -1529,11 +1537,23 @@ def apex_rest_routes(content: str, code: str | None = None) -> Iterator[RouteMat
 # ---------------------------------------------------------------------------
 
 #: App Router files loaded by filesystem convention rather than by import.
-NEXT_APP_ROUTER_BASENAMES: frozenset[str] = frozenset({
-    "page", "layout", "route", "middleware", "template", "default",
-    "error", "loading", "not-found", "global-error", "forbidden",
-    "unauthorized", "instrumentation",
-})
+NEXT_APP_ROUTER_BASENAMES: frozenset[str] = frozenset(
+    {
+        "page",
+        "layout",
+        "route",
+        "middleware",
+        "template",
+        "default",
+        "error",
+        "loading",
+        "not-found",
+        "global-error",
+        "forbidden",
+        "unauthorized",
+        "instrumentation",
+    }
+)
 NEXT_APP_ROUTER_EXTS: tuple[str, ...] = (".ts", ".tsx", ".js", ".jsx", ".mjs")
 
 _NEXT_APP_DIR_RE = re.compile(r"(?:^|/)app/")
@@ -2107,7 +2127,9 @@ def _spring_args(content: str, at: int) -> str:
     return content[opened.end() - 1 : len(content) if close == -1 else close + 1]
 
 
-def _spring_paths(args: str, path_key: re.Pattern[str] = _SPRING_PATH_KEY_RE) -> tuple[str, ...] | None:
+def _spring_paths(
+    args: str, path_key: re.Pattern[str] = _SPRING_PATH_KEY_RE
+) -> tuple[str, ...] | None:
     """The paths a mapping's *args* declare.
 
     ``("",)`` when they name none, which Spring serves at the type prefix.
@@ -2180,11 +2202,7 @@ def _spring_type_bodies(
         start = _jaxrs_decl_end(content, m.start())
         if not _JVM_TYPE_RE.search(content, m.end(), start):
             continue
-        close = (
-            _jvm_match_paren(content, start)
-            if content.startswith("{", start)
-            else -1
-        )
+        close = _jvm_match_paren(content, start) if content.startswith("{", start) else -1
         yield m.end(), start, len(content) if close == -1 else close
 
 
